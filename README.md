@@ -1,7 +1,5 @@
 # x402rail-a2a
 
-## The One Hour Rail
-
 A small, working-pattern reference for agent-to-agent communication over HTTP and x402. 
 
 x402 = HTTP, A2A = Agent to Agent, PayAI = Facilitator (Any facilitator can be used)
