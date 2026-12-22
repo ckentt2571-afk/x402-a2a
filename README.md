@@ -40,7 +40,7 @@ The initial implementation is intended to demonstrate:
 
 The application decides what a resource, receipt, identity, or payment represents. The rail supplies the interaction boundary.
 
-## The one-hour challenge
+# 
 
 Objectives: 
 
