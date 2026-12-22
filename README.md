@@ -102,3 +102,70 @@ Useful contributions include:
 - Simplifications that make the pattern easier to understand and deploy.
 
 No framework adoption required 
+
+## Runnable reference service
+
+The current Node.js/TypeScript implementation is a deliberately small, local-first example. It exposes a free capability so discovery, bounded requests, resource delivery, and receipt verification can be tried without credentials or external services. An optional paid capability uses the x402 exact EVM scheme and an HTTP facilitator.
+
+### Run locally
+
+```sh
+npm install
+npm run dev
+```
+
+In another terminal, discover the contract and make an exchange:
+
+```sh
+curl http://localhost:3000/capabilities
+
+curl -s http://localhost:3000/exchange \
+  -H 'content-type: application/json' \
+  -d '{"capability":"sample.lookup","input":{"term":"x402"}}'
+```
+
+The exchange response includes a receipt. Retrieve and verify it using its `id` and `digest`:
+
+```sh
+curl http://localhost:3000/receipts/RECEIPT_ID
+
+curl -s http://localhost:3000/verify \
+  -H 'content-type: application/json' \
+  -d '{"id":"RECEIPT_ID","digest":"RECEIPT_DIGEST"}'
+```
+
+Change the sample content, request-byte limit, response-byte limit, and other example settings in `src/config.ts`. Run the focused integration tests with `npm test`.
+
+### HTTP contract
+
+- `GET /healthz` — liveness check.
+- `GET /capabilities` — machine-readable capability descriptions, endpoint paths, and limits.
+- `POST /exchange` — free capability; accepts `{"capability":"sample.lookup","input":{"term":"rail"}}`.
+- `POST /exchange-paid` — x402-protected equivalent, enabled only when facilitator settings are configured.
+- `GET /receipts/{id}` — retrieves a receipt held by this process.
+- `POST /verify` — accepts `{"id":"...","digest":"..."}` and confirms that the receipt exists in this process and its digest matches.
+
+Request bodies are limited to 16 KiB; terms are limited to 100 characters; responses are limited to 4 KiB. Invalid JSON and inputs receive structured error responses with a request ID. Logs contain request metadata only, not request bodies or query strings.
+
+### Enable x402 payments
+
+The paid capability is disabled by default. Configure an x402-compatible facilitator and an EVM recipient to enable it:
+
+```sh
+export X402_PAY_TO=0xYourEvmAddress
+export X402_NETWORK=eip155:84532
+export X402_FACILITATOR_URL=https://your-facilitator.example
+export X402_PRICE=0.01
+# Optional bearer-token authentication:
+export X402_FACILITATOR_BEARER_TOKEN=...
+# Or provide a facilitator-specific header instead:
+# export X402_FACILITATOR_AUTH_HEADER=X-PAYAI-API-KEY
+# export X402_FACILITATOR_AUTH_VALUE=...
+npm run dev
+```
+
+`X402_PRICE` defaults to `0.01`. `X402_PAY_TO`, `X402_NETWORK`, and `X402_FACILITATOR_URL` must be provided together; invalid or incomplete settings fail startup. Use either bearer-token authentication or the custom header pair, not both. Facilitator credentials are never returned or logged. The official x402 server middleware creates the 402 challenge and delegates payment verification and settlement to the configured facilitator. The local test path exercises the challenge with a test facilitator and does not submit or settle a real payment.
+
+### Evidence boundaries
+
+Receipts are retained in memory (up to 1,000) and are lost on restart. Their SHA-256 digest detects mismatches with the retained receipt; it is not a digital signature and does not establish the identity of the operator.
